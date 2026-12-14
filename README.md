@@ -7,7 +7,7 @@
 
 ## Tema e descrição
 
-O CineTrack é um catálogo de filmes. Comecei com ele na Avaliação 1, como um site estático com 40 filmes que já assisti (pôster, sinopse, trailer e a minha nota). Os dados ficavam em arquivos JSON.
+O CineTrack é um catálogo de filmes. Comecei com ele na etapa de Introdução a Desenvolvimento Web, como um site estático com 40 filmes que já assisti (pôster, sinopse, trailer e a minha nota). Os dados ficavam em arquivos JSON.
 
 Nesta versão final o site ganhou um backend:
 
