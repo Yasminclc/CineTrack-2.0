@@ -268,3 +268,45 @@ body.modal-open { padding-right: 0 !important; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* ----- login, mensagens, formulário e botões do dono ----- */
+
+/* foco visível para quem usa o teclado */
+a:focus-visible, button:focus-visible, .btn:focus-visible,
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* Usuário logado na navbar */
+.user-chip { display: flex; align-items: center; gap: .6rem; padding: .25rem 0; }
+.user-avatar {
+  width: 34px; height: 34px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--red); color: #fff; font-weight: 800;
+}
+.user-info { display: flex; flex-direction: column; line-height: 1.15; color: #fff; }
+.user-info strong { font-size: .9rem; }
+.user-info small { font-size: .72rem; color: var(--white-soft); }
+
+/* Área das mensagens (alertas) */
+.message-area {
+  position: fixed; top: 84px; right: 1rem; z-index: 1090;
+  width: min(420px, calc(100% - 2rem));
+}
+.message-area .alert { border-radius: 12px; }
+
+/* Autor e botões de editar/excluir nos cards */
+.movie-author { color: var(--muted); font-size: .75rem; margin-bottom: .6rem; }
+.owner-actions { display: flex; gap: .5rem; margin-top: .6rem; }
+.owner-actions .btn { flex: 1; border-radius: 9px; font-weight: 700; font-size: .78rem; }
+
+/* Modais de formulário (login e filme) */
+.form-modal .modal-content { border: 0; border-radius: 18px; overflow: hidden; }
+.form-modal .modal-header { background: var(--ink); color: #fff; border-bottom: 3px solid var(--red); }
+.form-modal .modal-header .btn-close { filter: invert(1); }
+.form-modal .modal-title { font-family: 'Playfair Display', Georgia, serif; }
+
+@media (max-width: 991.98px) {
+  .user-chip { padding: .75rem 0; }
+}

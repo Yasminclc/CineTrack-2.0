@@ -1,220 +1,200 @@
-/*
- * CineTrack - Desenvolvimento Web
- *
- * Organização do script:
- * 1. Estado e elementos do DOM
- * 2. Inicialização
- * 3. Requisições AJAX (Fetch API)
- * 4. Listagem e renderização
- * 5. Busca e filtro
- * 6. Consulta AJAX de detalhes
- * 7. Estados da interface
- * 8. Funções auxiliares
- *
- * Os comentários foram mantidos simples para facilitar a explicação do código
- * durante a apresentação acadêmica.
- */
-
-const CONFIG = {
-  listaUrl: 'data/lista-filmes.json',
-  detalhesUrl: 'data/detalhes-filmes.json'
-};
-
-const state = {
-  filmes: [],
-  filtrados: [],
-  filmeAtualId: null,
-  modal: null
-};
+// CineTrack - Desenvolvimento Web
+// app.js: listagem, busca, login, cadastro/edição/exclusão de filmes
+// (as chamadas para a API ficam no api.js)
 
 const $ = (seletor) => document.querySelector(seletor);
 
-const elementos = {
-  grid: $('#catalogo-grid'),
-  loading: $('#estado-carregamento'),
-  erro: $('#estado-erro'),
-  vazio: $('#estado-vazio'),
-  busca: $('#campo-busca'),
-  categoria: $('#filtro-categoria'),
-  limparBusca: $('#limpar-busca'),
-  limparFiltros: $('#limpar-filtros'),
-  limparVazio: $('#limpar-vazio'),
-  tentarNovamente: $('#tentar-novamente'),
-  contador: $('#contador-resultados'),
-  totalFilmes: $('#total-filmes'),
-  totalGeneros: $('#total-generos'),
-  maiorNota: $('#maior-nota'),
-  heroPoster: $('#hero-poster'),
-  heroTitle: $('#hero-title'),
-  heroRating: $('#hero-rating'),
-  modalLoading: $('#modal-loading'),
-  modalError: $('#modal-error'),
-  modalData: $('#modal-content-data'),
-  modalTitulo: $('#modalTitulo'),
-  modalImagem: $('#modal-imagem'),
-  modalDescricao: $('#modalDescricao'),
-  modalNota: $('#modalNota'),
-  modalEstrelas: $('#modalEstrelas'),
-  modalAno: $('#modalAno'),
-  modalPais: $('#modalPais'),
-  modalCategoria: $('#modalCategoria'),
-  modalGeneros: $('#modal-generos'),
-  modalTrailer: $('#modalTrailer'),
-  tentarDetalhes: $('#tentar-detalhes')
-};
+const POSTER_PADRAO = 'assets/imagens/sem-poster.svg';
 
-// Permite testar os estados de erro sem alterar o projeto definitivamente.
-// Exemplos: ?teste=erro-lista ou ?teste=erro-detalhes
-const parametros = new URLSearchParams(window.location.search);
-const modoTeste = parametros.get('teste');
+let filmes = [];          // lista que veio da API
+let filmeAbertoId = null; // filme aberto no modal de detalhes
 
-// Inicialização da aplicação.
+let modalDetalhes, modalLogin, modalFilme;
+
 document.addEventListener('DOMContentLoaded', () => {
-  state.modal = new bootstrap.Modal($('#filmeModal'));
+  modalDetalhes = new bootstrap.Modal('#filmeModal');
+  modalLogin = new bootstrap.Modal('#loginModal');
+  modalFilme = new bootstrap.Modal('#formFilmeModal');
 
-  elementos.busca.addEventListener('input', aplicarFiltros);
-  elementos.categoria.addEventListener('change', aplicarFiltros);
-  elementos.limparBusca.addEventListener('click', () => {
-    elementos.busca.value = '';
-    aplicarFiltros();
-    elementos.busca.focus();
+  // busca, filtro e ordenação
+  $('#form-filtros').addEventListener('submit', (e) => e.preventDefault());
+  $('#campo-busca').addEventListener('input', carregarCatalogo);
+  $('#filtro-categoria').addEventListener('change', carregarCatalogo);
+  $('#filtro-ordem').addEventListener('change', carregarCatalogo);
+  $('#limpar-busca').addEventListener('click', () => {
+    $('#campo-busca').value = '';
+    carregarCatalogo();
   });
-  elementos.limparFiltros.addEventListener('click', limparFiltros);
-  elementos.limparVazio.addEventListener('click', limparFiltros);
-  elementos.tentarNovamente.addEventListener('click', carregarCatalogo);
-  elementos.tentarDetalhes.addEventListener('click', () => {
-    if (state.filmeAtualId) abrirDetalhes(state.filmeAtualId);
-  });
-  $('#filmeModal').addEventListener('hidden.bs.modal', limparModal);
+  $('#limpar-filtros').addEventListener('click', limparFiltros);
+  $('#limpar-vazio').addEventListener('click', limparFiltros);
+  $('#tentar-novamente').addEventListener('click', carregarTudo);
 
-  carregarCatalogo();
+  // detalhes
+  $('#tentar-detalhes').addEventListener('click', () => abrirDetalhes(filmeAbertoId));
+  $('#filmeModal').addEventListener('hidden.bs.modal', () => {
+    $('#modalTrailer').src = ''; // para o vídeo quando fecha
+  });
+
+  // login
+  $('#btn-entrar').addEventListener('click', () => abrirLogin(''));
+  $('#btn-sair').addEventListener('click', sair);
+  $('#form-login').addEventListener('submit', fazerLogin);
+
+  // cadastro e edição
+  $('#btn-novo').addEventListener('click', abrirFormularioNovo);
+  $('#form-filme').addEventListener('submit', salvarFilme);
+
+  mostrarUsuario();
+  carregarTudo();
 });
 
-/**
- * Realiza uma requisição HTTP e transforma a resposta em JSON.
- * Esta função é usada tanto para a listagem quanto para os detalhes.
- */
-async function buscarJSON(caminho) {
-  const resposta = await fetch(`${caminho}?v=2&t=${Date.now()}`);
-
-  if (!resposta.ok) {
-    throw new Error(`Falha HTTP ${resposta.status}`);
-  }
-
-  return resposta.json();
+async function carregarTudo() {
+  await carregarCatalogo();
+  carregarCategorias();
+  carregarResumo();
 }
 
-/** Carrega a lista principal por AJAX. */
-async function carregarCatalogo() {
-  mostrarEstado('loading');
-  elementos.contador.textContent = 'Carregando...';
+// ---------- LOGIN ----------
+
+// mostra ou esconde o que depende de login
+function mostrarUsuario() {
+  const usuario = pegarUsuario();
+
+  $('#area-visitante').classList.toggle('d-none', usuario !== null);
+  $('#area-usuario').classList.toggle('d-none', usuario === null);
+  $('#btn-novo').classList.toggle('d-none', usuario === null);
+
+  if (usuario) {
+    $('#nome-usuario').textContent = usuario.nome;
+    $('#email-usuario').textContent = usuario.email;
+    $('#avatar-usuario').textContent = usuario.nome[0].toUpperCase();
+  }
+}
+
+function abrirLogin(aviso) {
+  $('#form-login').reset();
+  $('#form-login').classList.remove('was-validated');
+  mostrarErroLogin(aviso);
+  modalLogin.show();
+}
+
+function mostrarErroLogin(texto) {
+  $('#login-erro').textContent = texto;
+  $('#login-erro').classList.toggle('d-none', !texto);
+}
+
+async function fazerLogin(e) {
+  e.preventDefault();
+  const form = $('#form-login');
+
+  form.classList.add('was-validated');
+  if (!form.checkValidity()) return;
 
   try {
-    const caminho = modoTeste === 'erro-lista' ? 'data/arquivo-inexistente.json' : CONFIG.listaUrl;
-    const dados = await buscarJSON(caminho);
-
-    if (!Array.isArray(dados)) {
-      throw new Error('Formato de dados inválido.');
-    }
-
-    state.filmes = dados;
-    preencherCategorias();
-    atualizarResumo();
-    aplicarFiltros();
+    const resposta = await api.login(form.email.value.trim(), form.senha.value);
+    salvarSessao(resposta.token, resposta.usuario);
+    modalLogin.hide();
+    mostrarUsuario();
+    renderizar(); // mostra os botões de editar/excluir nos filmes do usuário
+    mostrarMensagem(`Olá, ${resposta.usuario.nome}!`, 'success');
   } catch (erro) {
-    console.error('Erro ao carregar o catálogo:', erro);
-    state.filmes = [];
-    state.filtrados = [];
+    mostrarErroLogin(erro.message);
+  }
+}
+
+function sair() {
+  limparSessao();
+  mostrarUsuario();
+  renderizar();
+}
+
+// ---------- LISTAGEM ----------
+
+// monta a query string com a busca, a categoria e a ordenação
+function montarFiltros() {
+  const busca = encodeURIComponent($('#campo-busca').value.trim());
+  const categoria = encodeURIComponent($('#filtro-categoria').value);
+  const [campo, ordem] = $('#filtro-ordem').value.split('-');
+  return `?busca=${busca}&categoria=${categoria}&campo=${campo}&ordem=${ordem}`;
+}
+
+async function carregarCatalogo() {
+  mostrarEstado('loading');
+  $('#contador-resultados').textContent = 'Carregando...';
+
+  try {
+    filmes = await api.listar(montarFiltros());
+    renderizar();
+  } catch (erro) {
     mostrarEstado('erro');
-    elementos.contador.textContent = 'Não disponível';
+    $('#contador-resultados').textContent = 'Não disponível';
+    tratarErro(erro);
   }
 }
 
-/** Cria as opções do filtro a partir dos dados recebidos. */
-function preencherCategorias() {
-  const categorias = [...new Set(
-    state.filmes
-      .map((filme) => filme.category)
-      .filter(Boolean)
-  )].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+async function carregarCategorias() {
+  try {
+    const categorias = await api.categorias();
+    const selecionada = $('#filtro-categoria').value;
 
-  elementos.categoria.innerHTML = '<option value="">Todas as categorias</option>';
-  categorias.forEach((categoria) => {
-    const option = document.createElement('option');
-    option.value = categoria;
-    option.textContent = categoria;
-    elementos.categoria.appendChild(option);
-  });
-}
+    $('#filtro-categoria').innerHTML = '<option value="">Todas</option>';
+    $('#lista-categorias').innerHTML = '';
 
-/** Atualiza as informações de destaque do topo usando os dados do JSON. */
-function atualizarResumo() {
-  const categorias = new Set(
-    state.filmes.map((filme) => filme.category).filter(Boolean)
-  );
-  const maior = Math.max(...state.filmes.map((filme) => Number(filme.rating) || 0));
-  const destaque = state.filmes.find((filme) => Number(filme.rating) === maior) || state.filmes[0];
+    categorias.forEach((categoria) => {
+      $('#filtro-categoria').appendChild(new Option(categoria, categoria));
+      $('#lista-categorias').appendChild(new Option(categoria));
+    });
 
-  elementos.totalFilmes.textContent = state.filmes.length;
-  elementos.totalGeneros.textContent = categorias.size;
-  elementos.maiorNota.textContent = `${maior}/10`;
-
-  if (destaque) {
-    elementos.heroPoster.src = destaque.image;
-    elementos.heroPoster.alt = `Pôster de ${destaque.title}`;
-    elementos.heroTitle.textContent = destaque.title;
-    elementos.heroRating.textContent = destaque.rating;
+    $('#filtro-categoria').value = selecionada;
+  } catch (erro) {
+    console.error(erro);
   }
 }
 
-/** Filtra os dados já carregados, sem recarregar a página. */
-function aplicarFiltros() {
-  const termo = elementos.busca.value.trim().toLocaleLowerCase('pt-BR');
-  const categoria = elementos.categoria.value;
+// números do topo da página (usa a lista completa, ordenada pela nota)
+async function carregarResumo() {
+  try {
+    const todos = await api.listar('?campo=nota&ordem=desc');
+    const categorias = new Set(todos.map((f) => f.categoria));
+    const destaque = todos[0];
 
-  state.filtrados = state.filmes.filter((filme) => {
-    // O texto pesquisável inclui título, categoria, ano, país, gêneros e resumo.
-    const texto = [
-      filme.title,
-      filme.category,
-      filme.year,
-      filme.country,
-      ...(Array.isArray(filme.genres) ? filme.genres : []),
-      filme.summary
-    ].join(' ').toLocaleLowerCase('pt-BR');
+    $('#total-filmes').textContent = todos.length;
+    $('#total-generos').textContent = categorias.size;
 
-    const correspondeBusca = !termo || texto.includes(termo);
-    const correspondeCategoria = !categoria || filme.category === categoria;
-
-    return correspondeBusca && correspondeCategoria;
-  });
-
-  renderizarCatalogo();
+    if (destaque) {
+      $('#maior-nota').textContent = `${destaque.nota}/10`;
+      $('#hero-poster').src = destaque.imagem || POSTER_PADRAO;
+      $('#hero-title').textContent = destaque.titulo;
+      $('#hero-rating').textContent = destaque.nota;
+    }
+  } catch (erro) {
+    console.error(erro);
+  }
 }
 
-/** Constrói os cards dinamicamente com os dados recebidos. */
-function renderizarCatalogo() {
-  elementos.grid.innerHTML = '';
+function limparFiltros() {
+  $('#campo-busca').value = '';
+  $('#filtro-categoria').value = '';
+  $('#filtro-ordem').value = 'titulo-asc';
+  carregarCatalogo();
+}
 
-  const quantidade = state.filtrados.length;
-  elementos.contador.textContent = `${quantidade} ${quantidade === 1 ? 'filme encontrado' : 'filmes encontrados'}`;
+function renderizar() {
+  const grid = $('#catalogo-grid');
+  grid.innerHTML = '';
 
-  if (!quantidade) {
+  $('#contador-resultados').textContent = `${filmes.length} filme(s) encontrado(s)`;
+
+  if (filmes.length === 0) {
     mostrarEstado('vazio');
     return;
   }
 
   mostrarEstado('catalogo');
-  const fragmento = document.createDocumentFragment();
-
-  state.filtrados.forEach((filme) => {
-    fragmento.appendChild(criarCard(filme));
-  });
-
-  elementos.grid.appendChild(fragmento);
+  filmes.forEach((filme) => grid.appendChild(criarCard(filme)));
 }
 
-/** Cria um card Bootstrap/semântico para cada filme. */
+// cria o card de um filme usando createElement
 function criarCard(filme) {
   const coluna = document.createElement('div');
   coluna.className = 'col';
@@ -222,140 +202,272 @@ function criarCard(filme) {
   const card = document.createElement('article');
   card.className = 'movie-card';
 
-  const generos = Array.isArray(filme.genres) ? filme.genres.slice(0, 2) : [];
-  const badges = generos.length
-    ? generos.map((genero) => `<span class="badge movie-badge">${escaparHTML(genero)}</span>`).join('')
-    : `<span class="badge movie-badge">${escaparHTML(filme.category || 'Outros')}</span>`;
+  // pôster
+  const posterWrap = document.createElement('div');
+  posterWrap.className = 'poster-wrap';
 
-  card.innerHTML = `
-    <div class="poster-wrap">
-      <img src="${escaparAtributo(filme.image)}" alt="Pôster do filme ${escaparAtributo(filme.title)}" loading="lazy">
-      <div class="poster-overlay"></div>
-      <span class="movie-rating"><i class="bi bi-star-fill me-1" aria-hidden="true"></i>${escaparHTML(String(filme.rating))}/10</span>
-      <span class="movie-category">${escaparHTML(filme.category || 'Outros')}</span>
-    </div>
-    <div class="movie-body">
-      <div class="movie-badges" aria-label="Gêneros do filme">${badges}</div>
-      <h3 class="movie-title">${escaparHTML(filme.title)}</h3>
-      <div class="movie-meta"><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>${escaparHTML(filme.year)}${filme.country ? ` <span class="dot-separator">•</span> ${escaparHTML(filme.country)}` : ''}</div>
-      <p class="movie-summary">${escaparHTML(filme.summary)}</p>
-      <button class="btn details-btn details-btn-action" type="button" data-filme-id="${escaparAtributo(filme.id)}">
-        <i class="bi bi-eye me-1" aria-hidden="true"></i>Ver detalhes
-      </button>
-    </div>`;
+  const img = document.createElement('img');
+  img.src = filme.imagem || POSTER_PADRAO;
+  img.alt = `Pôster do filme ${filme.titulo}`;
+  img.loading = 'lazy';
 
-  card.querySelector('.details-btn-action').addEventListener('click', () => abrirDetalhes(filme.id));
+  const nota = document.createElement('span');
+  nota.className = 'movie-rating';
+  nota.textContent = `★ ${filme.nota}/10`;
+
+  const categoria = document.createElement('span');
+  categoria.className = 'movie-category';
+  categoria.textContent = filme.categoria;
+
+  posterWrap.append(img, nota, categoria);
+
+  // texto
+  const corpo = document.createElement('div');
+  corpo.className = 'movie-body';
+
+  const badges = document.createElement('div');
+  badges.className = 'movie-badges';
+  separarGeneros(filme.generos).slice(0, 2).forEach((genero) => {
+    const badge = document.createElement('span');
+    badge.className = 'badge movie-badge';
+    badge.textContent = genero;
+    badges.appendChild(badge);
+  });
+
+  const titulo = document.createElement('h3');
+  titulo.className = 'movie-title';
+  titulo.textContent = filme.titulo;
+
+  const info = document.createElement('div');
+  info.className = 'movie-meta';
+  info.textContent = [filme.ano, filme.pais].filter(Boolean).join(' • ');
+
+  const resumo = document.createElement('p');
+  resumo.className = 'movie-summary';
+  resumo.textContent = filme.resumo || '';
+
+  const autor = document.createElement('small');
+  autor.className = 'movie-author';
+  autor.textContent = `por ${filme.autor}`;
+
+  const btnDetalhes = document.createElement('button');
+  btnDetalhes.type = 'button';
+  btnDetalhes.className = 'btn details-btn';
+  btnDetalhes.textContent = 'Ver detalhes';
+  btnDetalhes.addEventListener('click', () => abrirDetalhes(filme.id));
+
+  corpo.append(badges, titulo, info, resumo, autor, btnDetalhes);
+
+  // editar e excluir aparecem só para o dono (quem protege de verdade é a API)
+  const usuario = pegarUsuario();
+  if (usuario && filme.usuario_id === usuario.id) {
+    const acoes = document.createElement('div');
+    acoes.className = 'owner-actions';
+
+    const btnEditar = document.createElement('button');
+    btnEditar.type = 'button';
+    btnEditar.className = 'btn btn-sm btn-outline-dark';
+    btnEditar.textContent = 'Editar';
+    btnEditar.addEventListener('click', () => abrirFormularioEdicao(filme));
+
+    const btnExcluir = document.createElement('button');
+    btnExcluir.type = 'button';
+    btnExcluir.className = 'btn btn-sm btn-outline-danger';
+    btnExcluir.textContent = 'Excluir';
+    btnExcluir.addEventListener('click', () => excluirFilme(filme));
+
+    acoes.append(btnEditar, btnExcluir);
+    corpo.appendChild(acoes);
+  }
+
+  card.append(posterWrap, corpo);
   coluna.appendChild(card);
-
   return coluna;
 }
 
-/**
- * Busca os detalhes em uma NOVA requisição AJAX.
- * A listagem não contém todos os dados exibidos no modal.
- */
+// ---------- DETALHES ----------
+
 async function abrirDetalhes(id) {
-  state.filmeAtualId = id;
-  prepararModalCarregando();
-  state.modal.show();
+  filmeAbertoId = id;
+  $('#modal-loading').classList.remove('d-none');
+  $('#modal-error').classList.add('d-none');
+  $('#modal-content-data').classList.add('d-none');
+  modalDetalhes.show();
 
   try {
-    const caminho = modoTeste === 'erro-detalhes' ? 'data/arquivo-inexistente.json' : CONFIG.detalhesUrl;
-    const dados = await buscarJSON(caminho);
-    const filme = Array.isArray(dados)
-      ? dados.find((item) => Number(item.id) === Number(id))
-      : null;
-
-    if (!filme) {
-      throw new Error('Filme não encontrado.');
-    }
-
-    preencherModal(filme);
+    const filme = await api.buscar(id);
+    preencherDetalhes(filme);
   } catch (erro) {
-    console.error('Erro ao carregar detalhes:', erro);
-    elementos.modalLoading.classList.add('d-none');
-    elementos.modalData.classList.add('d-none');
-    elementos.modalError.classList.remove('d-none');
+    $('#modal-loading').classList.add('d-none');
+    $('#modal-error').classList.remove('d-none');
+    $('#modal-error-texto').textContent = erro.message;
   }
 }
 
-/** Mostra o estado de carregamento do modal. */
-function prepararModalCarregando() {
-  elementos.modalLoading.classList.remove('d-none');
-  elementos.modalError.classList.add('d-none');
-  elementos.modalData.classList.add('d-none');
+function preencherDetalhes(filme) {
+  $('#modal-loading').classList.add('d-none');
+  $('#modal-content-data').classList.remove('d-none');
+
+  $('#modalTitulo').textContent = filme.titulo;
+  $('#modal-imagem').src = filme.imagem || POSTER_PADRAO;
+  $('#modal-imagem').alt = `Imagem do filme ${filme.titulo}`;
+  $('#modalDescricao').textContent = filme.resumo || 'Sem sinopse.';
+  $('#modalNota').textContent = filme.nota;
+  $('#modalAno').textContent = filme.ano || 'Não informado';
+  $('#modalPais').textContent = filme.pais || 'Não informado';
+  $('#modalCategoria').textContent = filme.categoria;
+  $('#modalAutor').textContent = filme.autor;
+
+  $('#modal-generos').innerHTML = '';
+  separarGeneros(filme.generos).forEach((genero) => {
+    const span = document.createElement('span');
+    span.className = 'modal__genre';
+    span.textContent = genero;
+    $('#modal-generos').appendChild(span);
+  });
+
+  const estrelas = Math.round(filme.nota);
+  $('#modalEstrelas').textContent = '★'.repeat(estrelas) + '☆'.repeat(10 - estrelas);
+  $('#modalEstrelas').setAttribute('aria-label', `Nota ${filme.nota} de 10`);
+
+  // aceita link normal do YouTube e transforma no link de "embed"
+  const trailer = (filme.trailer || '')
+    .replace('watch?v=', 'embed/')
+    .replace('youtu.be/', 'www.youtube.com/embed/');
+  const ehYoutube = trailer.startsWith('https://www.youtube.com/embed/');
+
+  $('#area-trailer').classList.toggle('d-none', !ehYoutube);
+  $('#modalTrailer').src = ehYoutube ? trailer : '';
 }
 
-/** Preenche o modal somente depois que os detalhes chegam por AJAX. */
-function preencherModal(filme) {
-  elementos.modalLoading.classList.add('d-none');
-  elementos.modalError.classList.add('d-none');
-  elementos.modalData.classList.remove('d-none');
+// ---------- CADASTRO, EDIÇÃO E EXCLUSÃO ----------
 
-  elementos.modalTitulo.textContent = filme.title;
-  elementos.modalImagem.src = filme.image;
-  elementos.modalImagem.alt = `Imagem do filme ${filme.title}`;
-  elementos.modalDescricao.textContent = filme.summary;
-  elementos.modalNota.textContent = filme.rating;
-  elementos.modalAno.textContent = filme.year;
-  elementos.modalPais.textContent = filme.country || 'Não informado';
-  elementos.modalCategoria.textContent = filme.category || 'Não informada';
-  elementos.modalGeneros.innerHTML = (filme.genres || [])
-    .map((genero) => `<span class="modal__genre">${escaparHTML(genero)}</span>`)
-    .join('');
-  elementos.modalEstrelas.innerHTML = estrelas(filme.rating);
-  elementos.modalEstrelas.setAttribute('aria-label', `Nota pessoal: ${filme.rating} de 10`);
-  elementos.modalTrailer.src = filme.trailer ? normalizarYoutube(filme.trailer) : '';
+// o mesmo formulário serve para criar (id vazio) e editar (id preenchido)
+function abrirFormularioNovo() {
+  $('#form-filme').reset();
+  $('#form-filme').classList.remove('was-validated');
+  $('#filme-id').value = '';
+  $('#formFilmeTitulo').textContent = 'Novo filme';
+  $('#btn-salvar').textContent = 'Adicionar';
+  modalFilme.show();
 }
 
-function limparModal() {
-  elementos.modalTrailer.src = '';
-  state.filmeAtualId = null;
-  prepararModalCarregando();
+function abrirFormularioEdicao(filme) {
+  const form = $('#form-filme');
+  form.classList.remove('was-validated');
+
+  $('#filme-id').value = filme.id;
+  form.titulo.value = filme.titulo;
+  form.categoria.value = filme.categoria;
+  form.nota.value = filme.nota;
+  form.ano.value = filme.ano || '';
+  form.pais.value = filme.pais || '';
+  form.generos.value = filme.generos || '';
+  form.resumo.value = filme.resumo || '';
+  form.imagem.value = filme.imagem || '';
+  form.trailer.value = filme.trailer || '';
+
+  $('#formFilmeTitulo').textContent = 'Editar filme';
+  $('#btn-salvar').textContent = 'Salvar alterações';
+  modalFilme.show();
 }
 
-function normalizarYoutube(url) {
+async function salvarFilme(e) {
+  e.preventDefault();
+  const form = $('#form-filme');
+
+  // validação antes de enviar
+  form.classList.add('was-validated');
+  if (!form.checkValidity()) return;
+
+  const id = $('#filme-id').value;
+  const dados = {
+    titulo: form.titulo.value.trim(),
+    categoria: form.categoria.value.trim(),
+    nota: Number(form.nota.value),
+    ano: form.ano.value ? Number(form.ano.value) : null,
+    pais: form.pais.value.trim(),
+    generos: form.generos.value.trim(),
+    resumo: form.resumo.value.trim(),
+    imagem: form.imagem.value.trim(),
+    trailer: form.trailer.value.trim()
+  };
+
   try {
-    const youtube = new URL(url);
-    youtube.searchParams.set('rel', '0');
-    return youtube.toString();
-  } catch {
-    return url;
+    if (id) {
+      await api.atualizar(id, dados);
+      mostrarMensagem('Filme atualizado!', 'success');
+    } else {
+      await api.criar(dados);
+      mostrarMensagem('Filme adicionado!', 'success');
+    }
+    modalFilme.hide();
+    await carregarTudo(); // atualiza a lista sem recarregar a página
+  } catch (erro) {
+    modalFilme.hide();
+    tratarErro(erro);
   }
 }
 
-function estrelas(nota) {
-  const valor = Math.round(Number(nota));
-  return Array.from({ length: 10 }, (_, indice) => (
-    `<i class="bi ${indice < valor ? 'bi-star-fill' : 'bi-star'} me-1" aria-hidden="true"></i>`
-  )).join('');
+async function excluirFilme(filme) {
+  if (!confirm(`Excluir "${filme.titulo}"?`)) return;
+
+  try {
+    await api.remover(filme.id);
+    mostrarMensagem('Filme excluído.', 'success');
+    await carregarTudo();
+  } catch (erro) {
+    tratarErro(erro);
+  }
 }
 
-function limparFiltros() {
-  elementos.busca.value = '';
-  elementos.categoria.value = '';
-  aplicarFiltros();
+// ---------- MENSAGENS E ERROS ----------
+
+// mostra um alerta do Bootstrap no canto da tela
+function mostrarMensagem(texto, tipo) {
+  const alerta = document.createElement('div');
+  alerta.className = `alert alert-${tipo} alert-dismissible fade show`;
+  alerta.setAttribute('role', 'alert');
+  alerta.textContent = texto;
+
+  const fechar = document.createElement('button');
+  fechar.type = 'button';
+  fechar.className = 'btn-close';
+  fechar.setAttribute('data-bs-dismiss', 'alert');
+  fechar.setAttribute('aria-label', 'Fechar');
+  alerta.appendChild(fechar);
+
+  $('#mensagens').appendChild(alerta);
+  setTimeout(() => alerta.remove(), 5000);
 }
 
-/** Controla os estados principais da página. */
-function mostrarEstado(tipo) {
-  elementos.loading.classList.toggle('d-none', tipo !== 'loading');
-  elementos.erro.classList.toggle('d-none', tipo !== 'erro');
-  elementos.vazio.classList.toggle('d-none', tipo !== 'vazio');
-  elementos.grid.classList.toggle('d-none', tipo !== 'catalogo');
+function tratarErro(erro) {
+  console.error(erro);
+
+  if (erro.status === 401) {
+    // token inválido ou vencido: volta para o login
+    sair();
+    abrirLogin('Sua sessão expirou. Faça login novamente.');
+  } else if (erro.status === 404) {
+    mostrarMensagem('Filme não encontrado.', 'danger');
+  } else if (erro.status === 500) {
+    mostrarMensagem('Erro no servidor. Tente novamente.', 'danger');
+  } else {
+    mostrarMensagem(erro.message, 'danger'); // 400, 403 e falta de conexão
+  }
 }
 
-/** Evita inserir texto vindo dos JSON como HTML não confiável. */
-function escaparHTML(valor) {
-  return String(valor ?? '').replace(/[&<>'"]/g, (caractere) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    "'": '&#39;',
-    '"': '&quot;'
-  }[caractere]));
+// ---------- AUXILIARES ----------
+
+// mostra só um estado da lista: carregando, erro, vazio ou os cards
+function mostrarEstado(estado) {
+  $('#estado-carregamento').classList.toggle('d-none', estado !== 'loading');
+  $('#estado-erro').classList.toggle('d-none', estado !== 'erro');
+  $('#estado-vazio').classList.toggle('d-none', estado !== 'vazio');
+  $('#catalogo-grid').classList.toggle('d-none', estado !== 'catalogo');
 }
 
-function escaparAtributo(valor) {
-  return escaparHTML(valor);
+// "Ação, Terror" -> ["Ação", "Terror"]
+function separarGeneros(texto) {
+  return (texto || '').split(',').map((g) => g.trim()).filter((g) => g !== '');
 }

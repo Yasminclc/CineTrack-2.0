@@ -38,11 +38,35 @@
             <li class="nav-item"><a class="nav-link active" href="#inicio">Início</a></li>
             <li class="nav-item"><a class="nav-link" href="#catalogo">Catálogo</a></li>
             <li class="nav-item"><a class="nav-link" href="#sobre">Sobre</a></li>
+
+            <!-- Visitante: botão de login -->
+            <li class="nav-item ms-lg-3" id="area-visitante">
+              <button class="btn btn-cinema btn-sm px-3" id="btn-entrar" type="button">
+                <i class="bi bi-person-circle me-1" aria-hidden="true"></i>Entrar
+              </button>
+            </li>
+
+            <!-- Logado: dados do usuário + sair -->
+            <li class="nav-item ms-lg-3 d-none" id="area-usuario">
+              <div class="user-chip">
+                <span class="user-avatar" id="avatar-usuario" aria-hidden="true">?</span>
+                <span class="user-info">
+                  <strong id="nome-usuario">—</strong>
+                  <small id="email-usuario">—</small>
+                </span>
+                <button class="btn btn-outline-light btn-sm" id="btn-sair" type="button">
+                  <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>Sair
+                </button>
+              </div>
+            </li>
           </ul>
         </div>
       </div>
     </nav>
   </header>
+
+  <!-- Mensagens de sucesso e erro (alertas do Bootstrap) -->
+  <div id="mensagens" class="message-area" aria-live="polite" aria-atomic="true"></div>
 
   <main id="conteudo">
     <!-- Área 1: apresentação -->
@@ -95,31 +119,49 @@
           <div>
             <p class="eyebrow dark"><i class="bi bi-collection-play me-2" aria-hidden="true"></i>catálogo</p>
             <h2 id="titulo-catalogo">Minha seleção</h2>
-            <p>Pesquise, filtre e escolha um filme para ver mais informações, assistir ao trailer e conhecer a minha nota.</p>
+            <p>Pesquise, filtre e escolha um filme para ver mais informações, assistir ao trailer e conhecer a nota.</p>
           </div>
-          <span class="film-count" id="contador-resultados" aria-live="polite">Carregando...</span>
+          <div class="d-flex flex-column align-items-md-end gap-2">
+            <!-- Só aparece para quem está logado -->
+            <button class="btn btn-cinema d-none" id="btn-novo" type="button">
+              <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Novo filme
+            </button>
+            <span class="film-count" id="contador-resultados" aria-live="polite">Carregando...</span>
+          </div>
         </div>
 
-        <form id="form-filtros" class="filter-panel p-3 p-lg-4 mb-5" aria-label="Busca e filtro do catálogo">
+        <form id="form-filtros" class="filter-panel p-3 p-lg-4 mb-5" aria-label="Busca, filtro e ordenação do catálogo">
           <div class="row g-3 align-items-end">
-            <div class="col-lg-7">
+            <div class="col-lg-5">
               <label for="campo-busca" class="form-label">Buscar filme</label>
               <div class="input-group input-group-lg search-box">
                 <span class="input-group-text" aria-hidden="true"><i class="bi bi-search"></i></span>
-                <input type="search" class="form-control" id="campo-busca" placeholder="Título, categoria, ano, país ou palavra da sinopse..." autocomplete="off" aria-describedby="ajuda-busca">
+                <input type="search" class="form-control" id="campo-busca" placeholder="Título, ano, país, gênero ou sinopse..." autocomplete="off" aria-describedby="ajuda-busca">
                 <button class="btn btn-clear" id="limpar-busca" type="button" aria-label="Limpar busca"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
               </div>
-              <div id="ajuda-busca" class="form-text">A busca atualiza os resultados sem recarregar a página.</div>
+              <div id="ajuda-busca" class="form-text">A busca é feita na API e atualiza os resultados sem recarregar a página.</div>
             </div>
 
-            <div class="col-sm-7 col-lg-3">
-              <label for="filtro-categoria" class="form-label">Filtrar por categoria</label>
+            <div class="col-sm-6 col-lg-2">
+              <label for="filtro-categoria" class="form-label">Categoria</label>
               <select class="form-select form-select-lg" id="filtro-categoria">
-                <option value="">Todas as categorias</option>
+                <option value="">Todas</option>
               </select>
             </div>
 
-            <div class="col-sm-5 col-lg-2">
+            <div class="col-sm-6 col-lg-3">
+              <label for="filtro-ordem" class="form-label">Ordenar por</label>
+              <select class="form-select form-select-lg" id="filtro-ordem">
+                <option value="titulo-asc">Título (A → Z)</option>
+                <option value="titulo-desc">Título (Z → A)</option>
+                <option value="nota-desc">Maior nota</option>
+                <option value="nota-asc">Menor nota</option>
+                <option value="ano-desc">Mais recentes</option>
+                <option value="ano-asc">Mais antigos</option>
+              </select>
+            </div>
+
+            <div class="col-lg-2">
               <button class="btn btn-dark btn-lg w-100 reset-btn" id="limpar-filtros" type="button"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Limpar</button>
             </div>
           </div>
@@ -133,7 +175,7 @@
         <div id="estado-erro" class="interface-state d-none" role="alert" aria-live="assertive">
           <div class="state-icon"><i class="bi bi-cloud-slash" aria-hidden="true"></i></div>
           <h3>Não foi possível carregar o catálogo</h3>
-          <p>O arquivo de dados não respondeu. Confira o servidor local e tente novamente.</p>
+          <p>A API não respondeu. Confira se o backend está rodando (npm run dev) e tente novamente.</p>
           <button class="btn btn-cinema" id="tentar-novamente" type="button"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Tentar novamente</button>
         </div>
 
@@ -144,7 +186,7 @@
           <button class="btn btn-outline-dark" id="limpar-vazio" type="button">Limpar filtros</button>
         </div>
 
-        <div id="catalogo-grid" class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-4 g-4" aria-live="polite"></div>
+        <div id="catalogo-grid" class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-4 g-4"></div>
       </div>
     </section>
 
@@ -168,18 +210,18 @@
                   </button>
                 </h3>
                 <div id="sobreUm" class="accordion-collapse collapse show" data-bs-parent="#sobreAccordion">
-                  <div class="accordion-body">Reunir uma seleção variada de filmes que já assisti, permitindo que cada pessoa encontre algo diferente para conhecer ou rever.</div>
+                  <div class="accordion-body">Reunir uma seleção variada de filmes que já assisti, permitindo que cada pessoa encontre algo diferente para conhecer ou rever. Quem faz login também pode cadastrar, editar e excluir os próprios filmes.</div>
                 </div>
               </div>
 
               <div class="accordion-item">
                 <h3 class="accordion-header">
                   <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#sobreDois" aria-expanded="false" aria-controls="sobreDois">
-                    <i class="bi bi-star me-3" aria-hidden="true"></i>Como funciona a minha nota?
+                    <i class="bi bi-star me-3" aria-hidden="true"></i>Como funciona a nota?
                   </button>
                 </h3>
                 <div id="sobreDois" class="accordion-collapse collapse" data-bs-parent="#sobreAccordion">
-                  <div class="accordion-body">A nota vai de 1 a 10 e representa somente o quanto eu gostei da experiência com aquele filme. Ela não pretende substituir críticas ou avaliações especializadas.</div>
+                  <div class="accordion-body">A nota vai de 0 a 10 e representa somente o quanto a pessoa que cadastrou gostou da experiência com aquele filme. Ela não pretende substituir críticas ou avaliações especializadas.</div>
                 </div>
               </div>
 
@@ -190,7 +232,7 @@
                   </button>
                 </h3>
                 <div id="sobreTres" class="accordion-collapse collapse" data-bs-parent="#sobreAccordion">
-                  <div class="accordion-body">A página utiliza Fetch API para buscar os dados em arquivos JSON servidos por HTTP. A listagem e os detalhes usam fontes separadas, e a interface é montada dinamicamente com JavaScript.</div>
+                  <div class="accordion-body">A página usa a Fetch API com async/await para consumir uma API própria feita em Node.js e Express. Os filmes ficam guardados em um banco MySQL, e o login usa token JWT para proteger o cadastro, a edição e a exclusão.</div>
                 </div>
               </div>
 
@@ -201,7 +243,7 @@
                   </button>
                 </h3>
                 <div id="sobreQuatro" class="accordion-collapse collapse" data-bs-parent="#sobreAccordion">
-                  <div class="accordion-body">Sim. O layout usa o sistema de grid do Bootstrap e estilos responsivos próprios para adaptar navegação, filtros, cards, modal e trailer a diferentes tamanhos de tela.</div>
+                  <div class="accordion-body">Sim. O layout usa o sistema de grid do Bootstrap e estilos responsivos próprios para adaptar navegação, filtros, cards, modais e trailer a diferentes tamanhos de tela.</div>
                 </div>
               </div>
             </div>
@@ -218,7 +260,7 @@
     </div>
   </footer>
 
-  <!-- Modal Bootstrap: os dados são preenchidos após uma nova requisição AJAX -->
+  <!-- Modal de detalhes: os dados chegam por uma nova requisição (GET /filmes/:id) -->
   <div class="modal fade cinema-modal" id="filmeModal" tabindex="-1" aria-labelledby="modalTitulo" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered">
       <div class="modal-content">
@@ -232,7 +274,7 @@
         <div id="modal-error" class="modal-error d-none" role="alert" aria-live="assertive">
           <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
           <h3>Não foi possível carregar os detalhes.</h3>
-          <p>Verifique o servidor e tente novamente.</p>
+          <p id="modal-error-texto">Verifique o servidor e tente novamente.</p>
           <button class="btn btn-cinema" id="tentar-detalhes" type="button"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Tentar novamente</button>
         </div>
 
@@ -249,27 +291,30 @@
                 <div id="modal-generos" class="modal__genres mb-3" aria-label="Gêneros do filme"></div>
                 <p id="modalDescricao" class="modal__description">—</p>
 
-                <div class="trailer-heading">
-                  <i class="bi bi-play-circle-fill" aria-hidden="true"></i>
-                  <h3>Trailer</h3>
-                </div>
-                <div class="ratio ratio-16x9 trailer-frame">
-                  <iframe id="modalTrailer" src="" title="Trailer do filme" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+                <div id="area-trailer">
+                  <div class="trailer-heading">
+                    <i class="bi bi-play-circle-fill" aria-hidden="true"></i>
+                    <h3>Trailer</h3>
+                  </div>
+                  <div class="ratio ratio-16x9 trailer-frame">
+                    <iframe id="modalTrailer" src="" title="Trailer do filme" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+                  </div>
                 </div>
               </div>
 
               <aside class="col-lg-4" aria-label="Informações complementares do filme">
                 <div class="rating-card">
-                  <span>MINHA NOTA</span>
+                  <span>NOTA</span>
                   <strong id="modalNota">—</strong><small>/ 10</small>
                   <div class="rating-stars" id="modalEstrelas" aria-label="Nota pessoal"></div>
-                  <p>Uma opinião pessoal, feita para compartilhar o meu gosto e não uma crítica técnica.</p>
+                  <p>Uma opinião pessoal, feita para compartilhar um gosto e não uma crítica técnica.</p>
                 </div>
 
                 <dl class="movie-facts">
                   <div><dt><i class="bi bi-calendar3" aria-hidden="true"></i>Ano</dt><dd id="modalAno">—</dd></div>
                   <div><dt><i class="bi bi-globe2" aria-hidden="true"></i>País</dt><dd id="modalPais">—</dd></div>
                   <div><dt><i class="bi bi-tags" aria-hidden="true"></i>Categoria</dt><dd id="modalCategoria">—</dd></div>
+                  <div><dt><i class="bi bi-person" aria-hidden="true"></i>Cadastrado por</dt><dd id="modalAutor">—</dd></div>
                 </dl>
               </aside>
             </div>
@@ -279,7 +324,122 @@
     </div>
   </div>
 
+  <!-- Modal de login / criar conta -->
+  <div class="modal fade form-modal" id="loginModal" tabindex="-1" aria-labelledby="loginTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="form-login" novalidate>
+          <div class="modal-header">
+            <h2 class="modal-title fs-4" id="loginTitulo">Entrar no CineTrack</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+          </div>
+
+          <div class="modal-body">
+            <div id="login-erro" class="alert alert-danger d-none" role="alert"></div>
+
+            <div class="mb-3">
+              <label for="login-email" class="form-label">E-mail</label>
+              <input type="email" class="form-control" id="login-email" name="email" required autocomplete="email">
+              <div class="invalid-feedback">Informe um e-mail válido.</div>
+            </div>
+
+            <div class="mb-2">
+              <label for="login-senha" class="form-label">Senha</label>
+              <input type="password" class="form-control" id="login-senha" name="senha" required autocomplete="current-password">
+              <div class="invalid-feedback">Informe a senha.</div>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button type="submit" class="btn btn-cinema" id="btn-login-enviar">Entrar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal com o formulário único de criar E editar filme -->
+  <div class="modal fade form-modal" id="formFilmeModal" tabindex="-1" aria-labelledby="formFilmeTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <form id="form-filme" novalidate>
+          <div class="modal-header">
+            <h2 class="modal-title fs-4" id="formFilmeTitulo">Novo filme</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+          </div>
+
+          <div class="modal-body">
+            <!-- id vazio = criando; preenchido = editando -->
+            <input type="hidden" name="id" id="filme-id">
+
+            <div class="row g-3">
+              <div class="col-md-8">
+                <label for="filme-titulo" class="form-label">Título *</label>
+                <input type="text" class="form-control" id="filme-titulo" name="titulo" required maxlength="150">
+                <div class="invalid-feedback">O título é obrigatório.</div>
+              </div>
+
+              <div class="col-md-4">
+                <label for="filme-categoria" class="form-label">Categoria *</label>
+                <input type="text" class="form-control" id="filme-categoria" name="categoria" required maxlength="50" list="lista-categorias">
+                <datalist id="lista-categorias"></datalist>
+                <div class="invalid-feedback">A categoria é obrigatória.</div>
+              </div>
+
+              <div class="col-sm-4">
+                <label for="filme-nota" class="form-label">Nota (0 a 10) *</label>
+                <input type="number" class="form-control" id="filme-nota" name="nota" required min="0" max="10" step="0.1">
+                <div class="invalid-feedback">Informe uma nota de 0 a 10.</div>
+              </div>
+
+              <div class="col-sm-4">
+                <label for="filme-ano" class="form-label">Ano</label>
+                <input type="number" class="form-control" id="filme-ano" name="ano" min="1888" max="2100" step="1">
+                <div class="invalid-feedback">Informe um ano entre 1888 e 2100.</div>
+              </div>
+
+              <div class="col-sm-4">
+                <label for="filme-pais" class="form-label">País</label>
+                <input type="text" class="form-control" id="filme-pais" name="pais" maxlength="80">
+              </div>
+
+              <div class="col-12">
+                <label for="filme-generos" class="form-label">Gêneros</label>
+                <input type="text" class="form-control" id="filme-generos" name="generos" maxlength="255" aria-describedby="ajuda-generos">
+                <div id="ajuda-generos" class="form-text">Separe por vírgula. Ex.: Ação, Terror, Suspense</div>
+              </div>
+
+              <div class="col-12">
+                <label for="filme-resumo" class="form-label">Sinopse</label>
+                <textarea class="form-control" id="filme-resumo" name="resumo" rows="3"></textarea>
+              </div>
+
+              <div class="col-md-6">
+                <label for="filme-imagem" class="form-label">Endereço do pôster</label>
+                <input type="text" class="form-control" id="filme-imagem" name="imagem" maxlength="255" aria-describedby="ajuda-imagem">
+                <div id="ajuda-imagem" class="form-text">Link de uma imagem. Se ficar vazio, usamos um pôster padrão.</div>
+              </div>
+
+              <div class="col-md-6">
+                <label for="filme-trailer" class="form-label">Link do trailer (YouTube)</label>
+                <input type="url" class="form-control" id="filme-trailer" name="trailer" maxlength="255">
+                <div class="invalid-feedback">Informe um link válido, começando com https://</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button type="submit" class="btn btn-cinema" id="btn-salvar">Adicionar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/api.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
