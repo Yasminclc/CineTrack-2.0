@@ -1,0 +1,15 @@
+# Dependências
+node_modules/
+
+# Segredos (NUNCA vão para o GitHub)
+.env
+*.env
+!.env.example
+key.json
+serviceAccountKey.json
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
+.vscode/
+*.log
