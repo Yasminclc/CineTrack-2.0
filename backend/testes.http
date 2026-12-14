@@ -1,0 +1,88 @@
+### testes.http - testes da API do CineTrack
+### (extensão REST Client do VS Code: clicar em "Send Request")
+
+### Listar todos (200)
+GET http://localhost:3000/filmes
+
+### Busca e ordenação (200)
+GET http://localhost:3000/filmes?busca=zumbi&campo=nota&ordem=desc
+
+### Filtrar por categoria (200)
+GET http://localhost:3000/filmes?categoria=Terror
+
+### Buscar um filme (200)
+GET http://localhost:3000/filmes/1
+
+### Filme que não existe (404)
+GET http://localhost:3000/filmes/9999
+
+### Login sem dados (400)
+POST http://localhost:3000/auth/login
+Content-Type: application/json
+
+{}
+
+### Login com senha errada (401)
+POST http://localhost:3000/auth/login
+Content-Type: application/json
+
+{ "email": "yasmin@cinetrack.com", "senha": "errada" }
+
+### Login certo (200) - copiar o token da resposta e colar em @token abaixo
+POST http://localhost:3000/auth/login
+Content-Type: application/json
+
+{ "email": "yasmin@cinetrack.com", "senha": "cinetrack123" }
+
+@token = COLE_O_TOKEN_AQUI
+
+### Criar sem token (401)
+POST http://localhost:3000/filmes
+Content-Type: application/json
+
+{ "titulo": "Teste", "categoria": "Drama", "nota": 8 }
+
+### Criar com dados faltando (400)
+POST http://localhost:3000/filmes
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "titulo": "" }
+
+### Criar (201) - anotar o id que voltar
+POST http://localhost:3000/filmes
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "titulo": "Interestelar",
+  "categoria": "Ficção",
+  "ano": 2014,
+  "pais": "EUA",
+  "nota": 9.5,
+  "generos": "Ficção, Drama",
+  "resumo": "Astronautas viajam por um buraco de minhoca para salvar a humanidade."
+}
+
+### Atualizar (200) - trocar o 41 pelo id criado
+PUT http://localhost:3000/filmes/41
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "titulo": "Interestelar", "categoria": "Ficção", "nota": 10 }
+
+### Excluir (204)
+DELETE http://localhost:3000/filmes/41
+Authorization: Bearer {{token}}
+
+### Excluir de novo (404)
+DELETE http://localhost:3000/filmes/41
+Authorization: Bearer {{token}}
+
+### 403: fazer login com visitante@cinetrack.com, colar o token dele
+### e tentar editar um filme da Yasmin (ex.: id 1)
+PUT http://localhost:3000/filmes/1
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "titulo": "Teste", "categoria": "Drama", "nota": 1 }
